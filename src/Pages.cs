@@ -798,39 +798,51 @@ namespace FullCheat
         {
             AchievementsDirector.Achievement[] all = Achievements.All;
             HashSet<AchievementsDirector.Achievement> done = Achievements.Done(), picked = Achievements.Picked;
-            picked.ExceptWith(done);
+            List<AchievementsDirector.Achievement> add = all.Where(x => picked.Contains(x) && !done.Contains(x)).ToList(), remove = all.Where(x => picked.Contains(x) && done.Contains(x)).ToList(), batch = Achievements.LastBatch();
             Transform a = Ui.Pane(p, 0, 0, W, H);
-            Title(a, T("Succ\u00e8s Steam", "Steam achievements") + " : " + done.Count + " / " + all.Length, T("Clique sur ceux que tu veux d\u00e9bloquer.", "Click the ones you want to unlock."), 560);
-            Ui.Button(a, T("Tout cocher", "Select all"), W - 640, 20, 180, 46, delegate { foreach (AchievementsDirector.Achievement x in all) if (!done.Contains(x)) picked.Add(x); }, Ui.Blue);
-            Ui.Button(a, T("Tout d\u00e9cocher", "Clear"), W - 452, 20, 180, 46, delegate { picked.Clear(); }, Ui.Blue);
-            Ui.Button(a, T("D\u00e9bloquer", "Unlock") + " (" + picked.Count + ")", W - 264, 20, 248, 46, delegate
+            Title(a, T("Succ\u00e8s Steam", "Steam achievements") + " : " + done.Count + " / " + all.Length, T("Clique sur ceux que tu veux d\u00e9bloquer ou retirer.", "Click the ones you want to unlock or remove."), 640);
+            Ui.Button(a, T("Retirer", "Remove") + " (" + remove.Count + ")", W - 520, 16, 248, 46, delegate { AskRemove(remove); }, remove.Count > 0 ? Ui.Pink : Ui.Grey);
+            Ui.Button(a, T("D\u00e9bloquer", "Unlock") + " (" + add.Count + ")", W - 264, 16, 248, 46, delegate
             {
-                if (picked.Count == 0) { Say("Coche d'abord au moins un succ\u00e8s.", "Select at least one achievement first."); return; }
-                List<AchievementsDirector.Achievement> list = all.Where(x => picked.Contains(x)).ToList();
+                if (add.Count == 0) { Say("Coche d'abord au moins un succ\u00e8s.", "Select at least one achievement first."); return; }
                 Menu.Work(delegate
                 {
-                    Menu.Confirm(list.Count == 1 ? T("D\u00e9bloquer ce succ\u00e8s ?", "Unlock this achievement?") : T("D\u00e9bloquer ces " + list.Count + " succ\u00e8s ?", "Unlock these " + list.Count + " achievements?"),
-                        T("Ils partent tout de suite sur ton compte Steam. Tu ne pourras pas revenir en arri\u00e8re.", "They go to your Steam account right away. You cannot undo this."),
-                        T("D\u00e9bloquer", "Unlock"), delegate { Cheat.I.Job(Achievements.Unlock(list)); });
+                    Menu.Confirm(add.Count == 1 ? T("D\u00e9bloquer ce succ\u00e8s ?", "Unlock this achievement?") : T("D\u00e9bloquer ces " + add.Count + " succ\u00e8s ?", "Unlock these " + add.Count + " achievements?"),
+                        T("Ils partent tout de suite sur ton compte Steam.", "They go to your Steam account right away."),
+                        T("D\u00e9bloquer", "Unlock"), delegate { Cheat.I.Job(Achievements.Unlock(add)); });
                 });
-            }, picked.Count > 0 ? Ui.Pink : Ui.Grey);
+            }, add.Count > 0 ? Ui.Pink : Ui.Grey);
+            Ui.Button(a, T("Cocher ce qui manque", "Select missing ones"), 16, 86, 270, 42, delegate { foreach (AchievementsDirector.Achievement x in all) if (!done.Contains(x)) picked.Add(x); }, Ui.Blue);
+            Ui.Button(a, T("Tout d\u00e9cocher", "Clear"), 294, 86, 200, 42, delegate { picked.Clear(); }, Ui.Blue);
+            if (batch.Count > 0) Ui.Button(a, T("Annuler le dernier d\u00e9blocage group\u00e9", "Undo the last group unlock") + " (" + batch.Count + ")", W - 520, 86, 504, 42, delegate { AskRemove(batch); }, Ui.Blue);
 
             const int cols = 3;
             const float ch = 122;
-            RectTransform c = Ui.Scroll(a, "succes", 16, 86, W - 32, H - 102);
+            RectTransform c = Ui.Scroll(a, "succes", 16, 140, W - 32, H - 156);
             float cw = (W - 62) / cols;
             for (int i = 0; i < all.Length; i++)
             {
                 AchievementsDirector.Achievement x = all[i];
                 bool has = done.Contains(x), on = picked.Contains(x);
-                Image b = Ui.Box(c, "window_layer02", has ? Ui.Mint : on ? Ui.Pale : Ui.Inner, i % cols * cw, i / cols * ch, cw - 8, ch - 8);
+                Image b = Ui.Box(c, "window_layer02", on ? Ui.Pale : has ? Ui.Mint : Ui.Inner, i % cols * cw, i / cols * ch, cw - 8, ch - 8);
                 Ui.Icon(b.transform, Achievements.Icon(x), 10, 24, 66);
                 Ui.Label(b.transform, Achievements.Name(x), 86, 4, cw - 104, 32, 21, true);
                 Ui.Label(b.transform, Achievements.Goal(x), 86, 35, cw - 104, 50, 16, false, TextAlignmentOptions.TopLeft);
-                Ui.Label(b.transform, has ? T("D\u00e9j\u00e0 d\u00e9bloqu\u00e9", "Already unlocked") : on ? T("Coch\u00e9", "Selected") : T("Pas d\u00e9bloqu\u00e9", "Locked"), 86, 87, cw - 104, 22, 16, has || on);
-                if (!has) Ui.Click(b, delegate { if (!picked.Remove(x)) picked.Add(x); });
+                Ui.Label(b.transform, on ? (has ? T("\u00c0 retirer", "To remove") : T("\u00c0 d\u00e9bloquer", "To unlock")) : has ? T("D\u00e9bloqu\u00e9", "Unlocked") : T("Pas d\u00e9bloqu\u00e9", "Locked"), 86, 87, cw - 104, 22, 16, has || on);
+                Ui.Click(b, delegate { if (!picked.Remove(x)) picked.Add(x); });
             }
             Ui.Height(c, Mathf.Ceil((float)all.Length / cols) * ch);
+        }
+
+        static void AskRemove(List<AchievementsDirector.Achievement> list)
+        {
+            if (list.Count == 0) { Say("Coche d'abord un succ\u00e8s d\u00e9j\u00e0 d\u00e9bloqu\u00e9.", "Select an unlocked achievement first."); return; }
+            Menu.Work(delegate
+            {
+                Menu.Confirm(list.Count == 1 ? T("Retirer ce succ\u00e8s ?", "Remove this achievement?") : T("Retirer ces " + list.Count + " succ\u00e8s ?", "Remove these " + list.Count + " achievements?"),
+                    T("Ils disparaissent de ton compte Steam, et leur date d'obtention est perdue. Les succ\u00e8s seront coup\u00e9s dans cette partie pour ne pas revenir tout seuls.", "They disappear from your Steam account and their unlock dates are lost. Achievements will be turned off in this save so they do not come back on their own."),
+                    T("Retirer", "Remove"), delegate { Cheat.I.Job(Achievements.Remove(list)); });
+            });
         }
     }
 }
